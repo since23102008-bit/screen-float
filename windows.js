@@ -24,7 +24,8 @@ export class WindowManager {
           ${closable ? '<button class="wt" data-act="close" title="غلق">✕</button>' : ''}
         </span>
       </div>
-      <div class="win-body"></div>`;
+      <div class="win-body"></div>
+      <div class="win-handle" data-handle title="اسحب للتكبير"></div>`;
     el.querySelector('.win-title').textContent = title;
     const bodyEl = el.querySelector('.win-body');
     if (typeof body === 'string') bodyEl.innerHTML = body; else bodyEl.appendChild(body);
