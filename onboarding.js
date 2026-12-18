@@ -19,9 +19,10 @@ export function initOnboarding(api) {
       <h2>الإيماءات</h2>
       <div class="onb-list">
         <div class="onb-row"><span>☝️</span><div><b>المؤشر</b><br>بيتحرك مع سبابتك وينعّم الحركة</div></div>
+        <div class="onb-row"><span>👆</span><div><b>نقر وتمرير</b><br>اقرص على أي زرار = نقر · اقرص على قائمة واسحب فوق/تحت = تمرير</div></div>
         <div class="onb-row"><span>🤏</span><div><b>قرصة</b><br>قرّب الإبهام من السبابة = مسك / نقر</div></div>
         <div class="onb-row"><span>✋</span><div><b>سحب</b><br>وانت ماسك، حرّك إيدك تنقل النافذة</div></div>
-        <div class="onb-row"><span>⤢</span><div><b>تكبير</b><br>اقرص على المقبض في ركن النافذة واسحب فوق/تحت — أو اقرص بإيديك الاتنين</div></div>
+        <div class="onb-row"><span>⤢</span><div><b>تكبير</b><br>اقرص على المقبض في ركن النافذة واسحب فوق/تحت</div></div>
       </div>
       <button class="onb-btn" data-next="3">التالي</button>
     </div>
