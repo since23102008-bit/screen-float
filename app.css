@@ -263,3 +263,19 @@ select { width: 100%; background: rgba(8,14,30,.9); color: var(--ink); border: 1
 .gl-img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid rgba(120,205,255,.15); }
 .gl-big { position: fixed; inset: 6% 4%; width: 92%; height: 88%; object-fit: contain; z-index: 60;
   background: rgba(4,8,16,.94); border-radius: 16px; border: 1px solid rgba(120,205,255,.3); }
+
+/* ===== مقبض التكبير ===== */
+.win-handle { position: absolute; left: 4px; bottom: 4px; width: 44px; height: 44px; border-radius: 12px;
+  background: radial-gradient(circle at 30% 30%, rgba(53,224,255,.28), rgba(53,224,255,.08));
+  border: 1px solid rgba(120,205,255,.45); touch-action: none; cursor: nwse-resize; }
+.win-handle::before, .win-handle::after { content: ''; position: absolute; background: rgba(200,240,255,.75); border-radius: 2px; }
+.win-handle::before { width: 16px; height: 2px; left: 12px; bottom: 15px; transform: rotate(-45deg); }
+.win-handle::after { width: 9px; height: 2px; left: 10px; bottom: 9px; transform: rotate(-45deg); }
+.win.resizing .win-handle { background: rgba(53,224,255,.45); border-color: #35e0ff; }
+
+/* ===== تلميح أول مرة ===== */
+#coach { position: fixed; inset-inline: 14px; top: calc(46px + env(safe-area-inset-top)); z-index: 12;
+  text-align: center; pointer-events: none; transition: opacity .5s; }
+#coach span { display: inline-block; font-size: 12px; line-height: 1.7; color: #e8f6ff; padding: 8px 12px; border-radius: 12px;
+  background: rgba(10,18,36,.78); border: 1px solid rgba(120,205,255,.3); }
+#coach.gone { opacity: 0; }
