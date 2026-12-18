@@ -2,6 +2,7 @@
 import { HandTracker, drawHands } from './hands.js';
 import { WindowManager } from './windows.js';
 import { browserApp } from './browser.js';
+import { Keyboard } from './keyboard.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
@@ -350,6 +351,9 @@ document.querySelectorAll('[data-open]').forEach(b => {
 
 // ---------- PWA ----------
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+
+// ---------- الكيبورد ----------
+new Keyboard();
 
 // ---------- البدء ----------
 sizeFx();
