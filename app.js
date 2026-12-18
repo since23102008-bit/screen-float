@@ -3,6 +3,7 @@ import { HandTracker, drawHands } from './hands.js';
 import { WindowManager } from './windows.js';
 import { browserApp } from './browser.js';
 import { Keyboard } from './keyboard.js';
+import { game2048, memoryGame } from './games.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
@@ -17,7 +18,7 @@ const tracker = new HandTracker({ numHands: 2, mirror: false });
 const wm = new WindowManager(space, { onFocus: () => {} });
 let engineReady = false, hands = [], started = false;
 const pinchState = new Map();
-let grab = null, two = null, smooth = null;
+let grab = null, two = null, smooth = null, prevPinch = 0, pinchClick = false;
 
 // ---------- أدوات ----------
 function toast(msg, ms = 2600) {
@@ -94,7 +95,7 @@ const APPS_BASE = {
 const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true });
 const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 
-const APPS = Object.assign(APPS_BASE, { browser: browserApp });
+const APPS = Object.assign(APPS_BASE, { browser: browserApp, g2048: game2048, memory: memoryGame });
 
 function openApp(key, opts = {}) {
   const app = APPS[key];
@@ -200,6 +201,19 @@ function updateGestures(W, H) {
   }
   if (!S.hands.on) { grab = null; two = null; return; }
 
+  // نقرة بالقرصة على أي زرار/خلية جوه النوافذ
+  if (pinching.length === 1 && prevPinch === 0) {
+    const h = pinching[0];
+    const el = document.elementFromPoint(h.index.x * W, h.index.y * H);
+    const hit = el && el.closest('button, [data-k], [data-dir], .mcard, input, textarea, select');
+    if (hit && !hit.closest('#dock') && !hit.closest('#kb') && !hit.closest('#topbar')) {
+      hit.click();
+      pinchClick = true;
+    }
+  }
+  if (pinching.length === 0) pinchClick = false;
+  prevPinch = pinching.length;
+
   if (pinching.length >= 2) {
     const [a, b] = pinching;
     const d = Math.hypot((a.index.x - b.index.x) * W, (a.index.y - b.index.y) * H);
@@ -222,7 +236,7 @@ function updateGestures(W, H) {
   if (pinching.length === 1) {
     const h = pinching[0];
     const x = h.index.x * W, y = h.index.y * H;
-    if (!grab) {
+    if (!grab && !pinchClick) {
       const target = wm.hit(x, y);
       if (target) { grab = { id: target.id, dx: x - target.cx, dy: y - target.cy }; wm.focus(target.id); target.el.classList.add('grabbed'); }
     }
