@@ -37,6 +37,13 @@
   button.primary { background: #2f6bff; border-color: #2f6bff; }
   label.sl { display: flex; align-items: center; gap: 8px; background: rgba(12,16,22,.78); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 6px 12px; font-size: 13px; }
   input[type=range] { width: 110px; accent-color: #2f6bff; }
+  @media (max-width: 720px) {
+    #hud { top: 8px; inset-inline-start: 8px; min-width: 0; padding: 10px 12px; font-size: 12px; line-height: 1.7; border-radius: 14px; }
+    #hud h1 { font-size: 13px; }
+    #ctrl { top: auto; bottom: 84px; inset-inline: 8px; justify-content: center; }
+    #hint { font-size: 14px; bottom: 12px; }
+    button { padding: 12px 16px; font-size: 14px; min-height: 46px; }
+  }
 </style>
 </head>
 <body>
@@ -59,6 +66,7 @@
 <div id="ctrl">
   <label class="sl">حساسية القرصة <input id="sens" type="range" min="10" max="90" value="45"></label>
   <button id="btn-cam" class="primary">تشغيل الكاميرا</button>
+  <button id="btn-flip">تبديل الكاميرا ⇄</button>
 </div>
 
 <div id="hint"><span>قرّب إبهامك من سبابتك على المربع — اسحبه بإيدك، وكبّره بإيديك الاتنين</span></div>
@@ -92,15 +100,18 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-async function startCamera() {
+let facing = 'environment';
+async function startCamera(face) {
+  if (face) facing = face;
   el('s-cam').textContent = 'بنطلب الإذن…';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
     });
     video.srcObject = stream;
     await video.play().catch(() => {});
-    el('s-cam').textContent = 'شغالة ✓';
+    tracker.mirror = facing === 'user';
+    el('s-cam').textContent = 'شغالة ✓ (' + (facing === 'user' ? 'أمامية' : 'خلفية') + ')';
     el('s-cam').className = '';
     return true;
   } catch (err) {
@@ -131,6 +142,7 @@ el('btn-cam').addEventListener('click', async () => {
   await startCamera();
   await startEngine();
 });
+el('btn-flip').addEventListener('click', () => startCamera(facing === 'user' ? 'environment' : 'user'));
 el('sens').addEventListener('input', e => {
   const v = Number(e.target.value) / 100;
   sensEnter = v; sensExit = v + 0.17;
@@ -162,7 +174,7 @@ function step() {
   const w = innerWidth, h = innerHeight;
   ctx.clearRect(0, 0, w, h);
 
-  const res = tracker.detect(video, performance.now());
+  const res = tracker.detect(video, performance.now(), 480);
   const hands = tracker.read(res);
   for (const hand of hands) {
     const was = pinchState.get(hand.slot) || false;
