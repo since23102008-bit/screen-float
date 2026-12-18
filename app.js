@@ -1,19 +1,18 @@
-// ATOM SPACE — المرحلة الأولى: نافذة زجاجية عايمة بتتحكم فيها بإيدك
+// ATOM SPACE — الأساس + مدير النوافذ
 import { HandTracker, drawHands } from './hands.js';
+import { WindowManager } from './windows.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
-const win = $('win'), space = $('space'), cursorEl = $('cursor');
+const space = $('space'), cursorEl = $('cursor');
 
 const S = {
   hands: { on: true, skel: false, sens: 0.45, quality: 'auto', trackW: 480, detectMs: 0 },
-  glass: 18,
-  facing: 'environment',
-  stream: null,
-  win: { cx: 0, cy: 0, w: 300, s: 1, grabbed: false }
+  glass: 18, facing: 'environment', stream: null
 };
 
 const tracker = new HandTracker({ numHands: 2, mirror: false });
+const wm = new WindowManager(space, { onFocus: () => {} });
 let engineReady = false, hands = [], started = false;
 const pinchState = new Map();
 let grab = null, two = null, smooth = null;
@@ -28,19 +27,85 @@ function toast(msg, ms = 2600) {
   toast._t = setTimeout(() => t.classList.remove('on'), ms);
 }
 
-function layoutWindow() {
-  const h = win.offsetHeight || 220;
-  win.style.transform = `translate3d(${S.win.cx - S.win.w / 2}px, ${S.win.cy - h / 2}px, 0) scale(${S.win.s})`;
-  win.style.width = S.win.w + 'px';
-  S.win.h = h;
-}
+// ---------- تطبيقات النوافذ ----------
+const APPS = {
+  clock: {
+    title: 'الساعة',
+    w: 320,
+    html: () => `<div class="clock" data-clock>--:--</div><div class="date" data-date>…</div>
+      <div class="notes">مساحتك الشخصية — اقرص على النافذة واسحبها بإيدك</div>`,
+    tick(el) {
+      const c = el.querySelector('[data-clock]'), d = el.querySelector('[data-date]');
+      if (c) c.textContent = timeFmt.format(new Date());
+      if (d) d.textContent = dateFmt.format(new Date());
+    }
+  },
+  notes: {
+    title: 'ملاحظات',
+    w: 330,
+    html: () => `<textarea class="note" data-note placeholder="اكتب ملاحظتك هنا…"></textarea>
+      <div class="tiny" data-saved>بتتحفظ على جهازك</div>`,
+    init(el) {
+      const ta = el.querySelector('[data-note]');
+      ta.value = localStorage.getItem('atom.note') || '';
+      ta.addEventListener('input', () => {
+        localStorage.setItem('atom.note', ta.value);
+        const s = el.querySelector('[data-saved]');
+        s.textContent = 'اتحفظت ✓';
+        clearTimeout(ta._t); ta._t = setTimeout(() => s.textContent = 'بتتحفظ على جهازك', 1200);
+      });
+    }
+  },
+  calc: {
+    title: 'حاسبة',
+    w: 300,
+    html: () => `<div class="calc-screen" data-out>0</div>
+      <div class="calc-grid">${['C', '÷', '×', '⌫', '7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '=', '0', '.', '%', ''].map(k => k ? `<button class="ck" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>`,
+    init(el) {
+      const out = el.querySelector('[data-out]');
+      let expr = '';
+      const draw = () => out.textContent = expr || '0';
+      el.addEventListener('click', e => {
+        const k = e.target.dataset && e.target.dataset.k;
+        if (!k) return;
+        if (k === 'C') expr = '';
+        else if (k === '⌫') expr = expr.slice(0, -1);
+        else if (k === '=') {
+          try {
+            const v = Function('"use strict";return (' + expr.replace(/÷/g, '/').replace(/×/g, '*').replace(/−/g, '-').replace(/%/g, '/100') + ')')();
+            expr = String(Math.round(v * 1e10) / 1e10);
+          } catch { expr = 'خطأ'; }
+        } else expr += k;
+        draw();
+      });
+      draw();
+    }
+  },
+  about: {
+    title: 'ATOM SPACE',
+    w: 300,
+    html: () => `<div class="notes" style="border:0;padding:0;margin:0">مساحة عايمة بتتحكم فيها بإيدك.<br>
+      اقرص على أي نافذة واسحبها.<br>قرصة بإيدين = تكبير.<br><span class="tiny">المرحلة: الأساس + مدير نوافذ</span></div>`
+  }
+};
 
-function centerWindow() {
-  S.win.cx = innerWidth / 2;
-  S.win.cy = innerHeight * 0.44;
-  S.win.s = 1;
-  S.win.w = Math.min(340, innerWidth - 56);
-  layoutWindow();
+const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true });
+const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+
+function openApp(key, opts = {}) {
+  const app = APPS[key];
+  if (!app) return null;
+  const win = wm.create({
+    title: app.title,
+    body: app.html(),
+    w: Math.min(app.w || 300, innerWidth - 48),
+    cx: opts.cx, cy: opts.cy
+  });
+  win.appKey = key;
+  if (app.init) app.init(win.bodyEl);
+  if (app.tick) app.tick(win.bodyEl);
+  wm.layout(win);
+  return win;
 }
 
 // ---------- الكاميرا ----------
@@ -67,7 +132,7 @@ async function startCamera(face) {
     return true;
   } catch (e) {
     $('chip-cam').textContent = 'كاميرا: مرفوضة ✗';
-    toast('مفيش كاميرا. تقدر تسحب النافذة باللمس.');
+    toast('مفيش كاميرا. تقدر تسحب النوافذ باللمس.');
     return false;
   }
 }
@@ -87,27 +152,22 @@ async function startEngine() {
 }
 
 async function begin() {
-  if (started) { $('sheet').classList.remove('open'); return; }
+  if (started) return;
   started = true;
   $('btn-start').innerHTML = '<span>◉</span>شغال';
   const ok = await startCamera();
   if (ok) await startEngine();
 }
 
-// ---------- المؤشر والقرصة ----------
+// ---------- المؤشر والإيماءات ----------
 function smoothPoint(p) {
   if (!smooth) { smooth = { x: p.x, y: p.y }; return smooth; }
   const d = Math.hypot(p.x - smooth.x, p.y - smooth.y);
-  const a = d > 28 ? 0.75 : d > 8 ? 0.45 : 0.22;      // أسرع لما الإيد بتتحرك، ثابت لما بتقف
-  if (d < 1.2) return smooth;                          // منطقة ميتة: منع الاهتزاز
+  const a = d > 28 ? 0.75 : d > 8 ? 0.45 : 0.22;
+  if (d < 1.2) return smooth;
   smooth.x += (p.x - smooth.x) * a;
   smooth.y += (p.y - smooth.y) * a;
   return smooth;
-}
-
-function hitWin(x, y) {
-  const h = S.win.h, w = S.win.w * S.win.s, hh = h * S.win.s;
-  return Math.abs(x - S.win.cx) <= w / 2 && Math.abs(y - S.win.cy) <= hh / 2;
 }
 
 function updateGestures(W, H) {
@@ -132,17 +192,20 @@ function updateGestures(W, H) {
   if (!S.hands.on) { grab = null; two = null; return; }
 
   if (pinching.length >= 2) {
-    grab = null;
     const [a, b] = pinching;
     const d = Math.hypot((a.index.x - b.index.x) * W, (a.index.y - b.index.y) * H);
     const mx = (a.index.x + b.index.x) / 2 * W, my = (a.index.y + b.index.y) / 2 * H;
-    if (!two) two = { d0: Math.max(40, d), s0: S.win.s, cx0: S.win.cx, cy0: S.win.cy, mx0: mx, my0: my };
-    S.win.s = Math.min(2.2, Math.max(0.5, two.s0 * (d / two.d0)));
-    S.win.cx = two.cx0 + (mx - two.mx0);
-    S.win.cy = two.cy0 + (my - two.my0);
-    S.win.grabbed = true;
-    win.classList.add('grabbed');
-    layoutWindow();
+    let target = grab ? wm.find(grab.id) : wm.hit(mx, my) || wm.active;
+    if (!target) return;
+    if (!two) two = { id: target.id, d0: Math.max(40, d), s0: target.s, cx0: target.cx, cy0: target.cy, mx0: mx, my0: my };
+    const w = wm.find(two.id);
+    if (!w) { two = null; return; }
+    w.s = Math.min(2.2, Math.max(0.5, two.s0 * (d / two.d0)));
+    w.cx = two.cx0 + (mx - two.mx0);
+    w.cy = two.cy0 + (my - two.my0);
+    w.el.classList.add('grabbed');
+    wm.layout(w);
+    grab = { id: w.id };
     return;
   }
   two = null;
@@ -150,50 +213,57 @@ function updateGestures(W, H) {
   if (pinching.length === 1) {
     const h = pinching[0];
     const x = h.index.x * W, y = h.index.y * H;
-    if (!grab && hitWin(x, y)) {
-      grab = { dx: x - S.win.cx, dy: y - S.win.cy };
-      S.win.grabbed = true; win.classList.add('grabbed');
+    if (!grab) {
+      const target = wm.hit(x, y);
+      if (target) { grab = { id: target.id, dx: x - target.cx, dy: y - target.cy }; wm.focus(target.id); target.el.classList.add('grabbed'); }
     }
     if (grab) {
-      S.win.cx = x - grab.dx;
-      S.win.cy = y - grab.dy;
-      layoutWindow();
+      const w = wm.find(grab.id);
+      if (w) { w.cx = x - grab.dx; w.cy = y - grab.dy; wm.layout(w); }
     }
   } else {
+    if (grab) { const w = wm.find(grab.id); if (w) w.el.classList.remove('grabbed'); }
     grab = null;
-    S.win.grabbed = false; win.classList.remove('grabbed');
   }
 }
 
-// ---------- اللمس (بديل) ----------
-let touch = null;
-win.addEventListener('pointerdown', e => {
-  win.setPointerCapture(e.pointerId);
-  touch = { id: e.pointerId, dx: e.clientX - S.win.cx, dy: e.clientY - S.win.cy };
-  win.classList.add('grabbed');
+// ---------- اللمس ----------
+let drag = null, pinchTouch = null;
+space.addEventListener('pointerdown', e => {
+  const w = wm.hit(e.clientX, e.clientY);
+  if (!w) return;
+  wm.focus(w.id);
+  drag = { id: w.id, dx: e.clientX - w.cx, dy: e.clientY - w.cy, pid: e.pointerId };
+  w.el.classList.add('grabbed');
+  e.target.setPointerCapture?.(e.pointerId);
 });
-win.addEventListener('pointermove', e => {
-  if (!touch || touch.id !== e.pointerId) return;
-  S.win.cx = e.clientX - touch.dx;
-  S.win.cy = e.clientY - touch.dy;
-  layoutWindow();
+addEventListener('pointermove', e => {
+  if (!drag || drag.pid !== e.pointerId) return;
+  const w = wm.find(drag.id);
+  if (!w) return;
+  w.cx = e.clientX - drag.dx;
+  w.cy = e.clientY - drag.dy;
+  wm.layout(w);
 });
-const endTouch = () => { touch = null; win.classList.remove('grabbed'); };
-win.addEventListener('pointerup', endTouch);
-win.addEventListener('pointercancel', endTouch);
-
-let pinchTouch = null;
+addEventListener('pointerup', () => {
+  if (drag) { const w = wm.find(drag.id); if (w) w.el.classList.remove('grabbed'); }
+  drag = null;
+});
 space.addEventListener('touchstart', e => {
   if (e.touches.length === 2) {
+    const w = wm.hit((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2) || wm.active;
+    if (!w) return;
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    pinchTouch = { d0: Math.max(30, d), s0: S.win.s };
+    pinchTouch = { id: w.id, d0: Math.max(30, d), s0: w.s };
   }
 }, { passive: true });
 space.addEventListener('touchmove', e => {
   if (pinchTouch && e.touches.length === 2) {
+    const w = wm.find(pinchTouch.id);
+    if (!w) return;
     const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    S.win.s = Math.min(2.2, Math.max(0.5, pinchTouch.s0 * (d / pinchTouch.d0)));
-    layoutWindow();
+    w.s = Math.min(2.2, Math.max(0.5, pinchTouch.s0 * (d / pinchTouch.d0)));
+    wm.layout(w);
   }
 }, { passive: true });
 space.addEventListener('touchend', () => { pinchTouch = null; }, { passive: true });
@@ -205,13 +275,12 @@ function sizeFx() {
   fx.height = Math.round(innerHeight * dpr);
   fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-addEventListener('resize', () => { sizeFx(); layoutWindow(); });
+addEventListener('resize', () => { sizeFx(); wm.relayoutAll(); });
 
 let fpsN = 0, fpsT = performance.now();
 function loop() {
   requestAnimationFrame(loop);
   const W = innerWidth, H = innerHeight;
-
   if (engineReady && cam.readyState >= 2) {
     const t0 = performance.now();
     const res = tracker.detect(cam, performance.now(), S.hands.trackW);
@@ -224,10 +293,8 @@ function loop() {
     }
     updateGestures(W, H);
   }
-
   fctx.clearRect(0, 0, W, H);
   if (S.hands.skel && hands.length) drawHands(fctx, hands, { w: W, h: H, grabbed: !!grab });
-
   fpsN++;
   const now = performance.now();
   if (now - fpsT > 500) {
@@ -237,22 +304,22 @@ function loop() {
   }
 }
 
-// ---------- الساعة ----------
-const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true });
-const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
-function tick() {
-  const d = new Date();
-  $('clock').textContent = timeFmt.format(d);
-  $('date').textContent = dateFmt.format(d);
-}
-setInterval(tick, 1000); tick();
+// ---------- الساعة في كل نوافذ الساعة ----------
+setInterval(() => {
+  for (const w of wm.wins) if (w.appKey === 'clock') APPS.clock.tick(w.bodyEl);
+}, 1000);
 
 // ---------- الواجهة ----------
 $('btn-start').onclick = begin;
-$('btn-flip').onclick = async () => { await startCamera(S.facing === 'user' ? 'environment' : 'user'); };
-$('btn-center').onclick = () => { centerWindow(); toast('اتوسّطت'); };
+$('btn-flip').onclick = () => startCamera(S.facing === 'user' ? 'environment' : 'user');
+$('btn-add').onclick = () => {
+  const menu = $('appmenu');
+  menu.classList.toggle('open');
+};
+$('btn-center').onclick = () => { wm.arrange(); toast('اترتّبت'); };
 $('btn-settings').onclick = () => $('sheet').classList.toggle('open');
 $('btn-close').onclick = () => $('sheet').classList.remove('open');
+$('btn-close-menu').onclick = () => $('appmenu').classList.remove('open');
 $('opt-hand').onchange = e => { S.hands.on = e.target.checked; };
 $('opt-skel').onchange = e => { S.hands.skel = e.target.checked; };
 $('opt-sens').oninput = e => { S.hands.sens = Number(e.target.value) / 100; $('v-sens').textContent = S.hands.sens.toFixed(2); };
@@ -263,13 +330,21 @@ $('opt-quality').onchange = e => {
 };
 $('opt-glass').oninput = e => { S.glass = Number(e.target.value); document.documentElement.style.setProperty('--glass-a', S.glass); $('v-glass').textContent = S.glass; };
 
+// قائمة التطبيقات
+document.querySelectorAll('[data-open]').forEach(b => {
+  b.addEventListener('click', () => {
+    const key = b.dataset.open;
+    const n = wm.wins.filter(w => w.appKey === key).length;
+    openApp(key, { cx: innerWidth / 2 + (n % 3 - 1) * 26, cy: innerHeight * 0.4 + (n % 3) * 34 });
+    $('appmenu').classList.remove('open');
+  });
+});
+
 // ---------- PWA ----------
-if ('serviceWorker' in navigator) {
-  addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 
 // ---------- البدء ----------
 sizeFx();
-centerWindow();
+openApp('clock');
 loop();
-window.__atom = { S, get hands() { return hands; }, tracker, startCamera, startEngine, updateGestures, begin };
+window.__atom = { S, wm, openApp, get hands() { return hands; }, tracker, startCamera, startEngine, updateGestures, begin };
