@@ -1,6 +1,7 @@
 // ATOM SPACE — الأساس + مدير النوافذ
 import { HandTracker, drawHands } from './hands.js';
 import { WindowManager } from './windows.js';
+import { browserApp } from './browser.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
@@ -28,7 +29,7 @@ function toast(msg, ms = 2600) {
 }
 
 // ---------- تطبيقات النوافذ ----------
-const APPS = {
+const APPS_BASE = {
   clock: {
     title: 'الساعة',
     w: 320,
@@ -60,7 +61,7 @@ const APPS = {
     title: 'حاسبة',
     w: 300,
     html: () => `<div class="calc-screen" data-out>0</div>
-      <div class="calc-grid">${['C', '÷', '×', '⌫', '7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '=', '0', '.', '%', ''].map(k => k ? `<button class="ck" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>`,
+      <div class="calc-grid" dir="ltr">${['C', '÷', '×', '⌫', '7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '=', '0', '.', '%', ''].map(k => k ? `<button class="ck" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>`,
     init(el) {
       const out = el.querySelector('[data-out]');
       let expr = '';
@@ -92,14 +93,21 @@ const APPS = {
 const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true });
 const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 
+const APPS = Object.assign(APPS_BASE, { browser: browserApp });
+
 function openApp(key, opts = {}) {
   const app = APPS[key];
   if (!app) return null;
+  const n = wm.wins.length;
+  const dxs = [0, 40, -40, 26, -26];
+  const dys = [0, 64, 128, 24, 190];
+  const baseX = innerWidth / 2 + dxs[n % dxs.length];
+  const baseY = innerHeight * 0.32 + dys[n % dys.length];
   const win = wm.create({
     title: app.title,
     body: app.html(),
-    w: Math.min(app.w || 300, innerWidth - 48),
-    cx: opts.cx, cy: opts.cy
+    w: Math.max(230, Math.min(app.w || 300, innerWidth - 96)),
+    cx: opts.cx ?? baseX, cy: opts.cy ?? baseY
   });
   win.appKey = key;
   if (app.init) app.init(win.bodyEl);
