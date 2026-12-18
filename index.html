@@ -18,20 +18,7 @@
 <div id="glow"></div>
 <canvas id="fx"></canvas>
 
-<div id="space">
-  <article id="win" class="glass">
-    <div class="win-head">
-      <span class="dot"></span>
-      <span class="win-title">الساعة</span>
-      <span class="win-tag">ATOM SPACE</span>
-    </div>
-    <div class="win-body">
-      <div class="clock" id="clock">--:--</div>
-      <div class="date" id="date">…</div>
-      <div class="notes" id="notes">مساحتك الشخصية — اقرص على النافذة واسحبها بإيدك</div>
-    </div>
-  </article>
-</div>
+<div id="space"></div>
 
 <div id="cursor"><span></span></div>
 
@@ -49,7 +36,8 @@
 <nav id="dock">
   <button class="dock-btn" id="btn-start"><span>◉</span>ابدأ</button>
   <button class="dock-btn" id="btn-flip"><span>⇄</span>تبديل</button>
-  <button class="dock-btn" id="btn-center"><span>◎</span>توسيط</button>
+  <button class="dock-btn" id="btn-add"><span>＋</span>نافذة</button>
+  <button class="dock-btn" id="btn-center"><span>◎</span>ترتيب</button>
   <button class="dock-btn" id="btn-settings"><span>⚙</span>إعدادات</button>
 </nav>
 
@@ -69,6 +57,16 @@
   <label class="col"><span>شفافية الزجاج <b id="v-glass">18</b></span><input type="range" id="opt-glass" min="4" max="40" value="18"></label>
   <p class="tiny">كل حاجة محلية على جهازك. الكاميرا ما بتترفعش على أي سيرفر، ومفيش صوت أو موسيقى.</p>
 </aside>
+
+<div id="appmenu" class="glass">
+  <div class="sheet-head"><b>افتح نافذة</b><button id="btn-close-menu" class="mini">✕</button></div>
+  <div class="appgrid">
+    <button class="appbtn" data-open="clock"><span>🕒</span>ساعة</button>
+    <button class="appbtn" data-open="notes"><span>📝</span>ملاحظات</button>
+    <button class="appbtn" data-open="calc"><span>🧮</span>حاسبة</button>
+    <button class="appbtn" data-open="about"><span>◈</span>عن التطبيق</button>
+  </div>
+</div>
 
 <div id="toast"></div>
 
