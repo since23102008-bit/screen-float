@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#070b18">
+<title>ATOM SPACE</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<video id="cam" playsinline muted autoplay></video>
+<div id="glow"></div>
+<canvas id="fx"></canvas>
+
+<div id="space">
+  <article id="win" class="glass">
+    <div class="win-head">
+      <span class="dot"></span>
+      <span class="win-title">الساعة</span>
+      <span class="win-tag">ATOM SPACE</span>
+    </div>
+    <div class="win-body">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date">…</div>
+      <div class="notes" id="notes">مساحتك الشخصية — اقرص على النافذة واسحبها بإيدك</div>
+    </div>
+  </article>
+</div>
+
+<div id="cursor"><span></span></div>
+
+<div id="topbar">
+  <div class="brand"><i>◈</i> ATOM SPACE</div>
+  <div class="chips">
+    <span class="chip" id="chip-cam">كاميرا: مقفولة</span>
+    <span class="chip" id="chip-hands">أيدي: 0</span>
+    <span class="chip" id="chip-fps">—</span>
+  </div>
+</div>
+
+<div id="hintbar"><span id="hint">دوس "ابدأ" عشان تشغّل الكاميرا وتتبع اليد</span></div>
+
+<nav id="dock">
+  <button class="dock-btn" id="btn-start"><span>◉</span>ابدأ</button>
+  <button class="dock-btn" id="btn-flip"><span>⇄</span>تبديل</button>
+  <button class="dock-btn" id="btn-center"><span>◎</span>توسيط</button>
+  <button class="dock-btn" id="btn-settings"><span>⚙</span>إعدادات</button>
+</nav>
+
+<aside id="sheet" class="glass">
+  <div class="sheet-head"><b>الإعدادات</b><button id="btn-close" class="mini">✕</button></div>
+  <label class="row"><span>التحكم باليد</span><input type="checkbox" id="opt-hand" checked></label>
+  <label class="row"><span>إظهار هيكل اليد</span><input type="checkbox" id="opt-skel"></label>
+  <label class="col"><span>حساسية القرصة <b id="v-sens">0.45</b></span><input type="range" id="opt-sens" min="15" max="70" value="45"></label>
+  <label class="col"><span>دقة التتبع <b id="v-q">تلقائي</b></span>
+    <select id="opt-quality">
+      <option value="auto" selected>تلقائي</option>
+      <option value="360">خفيفة 360</option>
+      <option value="480">متوسطة 480</option>
+      <option value="640">عالية 640</option>
+    </select>
+  </label>
+  <label class="col"><span>شفافية الزجاج <b id="v-glass">18</b></span><input type="range" id="opt-glass" min="4" max="40" value="18"></label>
+  <p class="tiny">كل حاجة محلية على جهازك. الكاميرا ما بتترفعش على أي سيرفر، ومفيش صوت أو موسيقى.</p>
+</aside>
+
+<div id="toast"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
