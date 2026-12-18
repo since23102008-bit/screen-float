@@ -20,7 +20,7 @@ const tracker = new HandTracker({ numHands: 2, mirror: false });
 const wm = new WindowManager(space, { onFocus: () => {} });
 let engineReady = false, hands = [], started = false;
 const pinchState = new Map();
-let grab = null, two = null, smooth = null, prevPinch = 0, pinchClick = false;
+let grab = null, two = null, smooth = null, prevPinch = 0, pinchClick = false, resize = null;
 
 // ---------- أدوات ----------
 function toast(msg, ms = 2600) {
@@ -203,6 +203,38 @@ function updateGestures(W, H) {
   }
   if (!S.hands.on) { grab = null; two = null; return; }
 
+  // قرصة على مقبض الركن = تكبير/تصغير بإيد واحدة
+  if (pinching.length === 1 && prevPinch === 0) {
+    const h = pinching[0];
+    const el = document.elementFromPoint(h.index.x * W, h.index.y * H);
+    const handle = el && el.closest('.win-handle');
+    if (handle) {
+      const winEl = handle.closest('.win');
+      const w = wm.find(winEl.dataset.id);
+      if (w) {
+        resize = { id: w.id, y0: h.index.y * H, x0: h.index.x * W, s0: w.s };
+        w.el.classList.add('resizing');
+        wm.focus(w.id);
+        pinchClick = true;
+      }
+    }
+  }
+  if (resize) {
+    const w = wm.find(resize.id);
+    if (w && pinching.length === 1) {
+      const h = pinching[0];
+      const dy = resize.y0 - h.index.y * H;         // فوق = أكبر
+      const dx = h.index.x * W - resize.x0;         // يمين = أكبر
+      const f = 1 + (dy + dx) / 220;
+      w.s = Math.min(2.4, Math.max(0.45, resize.s0 * f));
+      wm.layout(w);
+      prevPinch = pinching.length;
+      return;
+    }
+    if (w) w.el.classList.remove('resizing');
+    resize = null;
+  }
+
   // نقرة بالقرصة على أي زرار/خلية جوه النوافذ
   if (pinching.length === 1 && prevPinch === 0) {
     const h = pinching[0];
@@ -253,8 +285,19 @@ function updateGestures(W, H) {
 }
 
 // ---------- اللمس ----------
-let drag = null, pinchTouch = null;
+let drag = null, pinchTouch = null, touchResize = null;
 space.addEventListener('pointerdown', e => {
+  const handle = e.target.closest && e.target.closest('.win-handle');
+  if (handle) {
+    const winEl = handle.closest('.win');
+    const w = wm.find(winEl.dataset.id);
+    if (w) {
+      touchResize = { id: w.id, x0: e.clientX, y0: e.clientY, s0: w.s };
+      w.el.classList.add('resizing');
+      e.preventDefault();
+      return;
+    }
+  }
   const w = wm.hit(e.clientX, e.clientY);
   if (!w) return;
   wm.focus(w.id);
@@ -263,6 +306,15 @@ space.addEventListener('pointerdown', e => {
   e.target.setPointerCapture?.(e.pointerId);
 });
 addEventListener('pointermove', e => {
+  if (touchResize) {
+    const w = wm.find(touchResize.id);
+    if (w) {
+      const f = 1 + ((touchResize.y0 - e.clientY) + (e.clientX - touchResize.x0)) / 220;
+      w.s = Math.min(2.4, Math.max(0.45, touchResize.s0 * f));
+      wm.layout(w);
+    }
+    return;
+  }
   if (!drag || drag.pid !== e.pointerId) return;
   const w = wm.find(drag.id);
   if (!w) return;
@@ -272,7 +324,8 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => {
   if (drag) { const w = wm.find(drag.id); if (w) w.el.classList.remove('grabbed'); }
-  drag = null;
+  if (touchResize) { const w = wm.find(touchResize.id); if (w) w.el.classList.remove('resizing'); }
+  drag = null; touchResize = null;
 });
 space.addEventListener('touchstart', e => {
   if (e.touches.length === 2) {
@@ -370,6 +423,15 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 
 // ---------- الكيبورد ----------
 new Keyboard();
+
+// ---------- تلميح أول مرة ----------
+(function coach() {
+  const box = document.getElementById('coach');
+  if (!box) return;
+  if (localStorage.getItem('atom.coach') === '1') return;
+  box.innerHTML = '<span>اقرص على المقبض في ركن النافذة واسحب فوق/تحت للتكبير — أو اقرص بإيديك الاتنين.</span>';
+  setTimeout(() => { box.classList.add('gone'); localStorage.setItem('atom.coach', '1'); }, 9000);
+})();
 
 // ---------- البدء ----------
 sizeFx();
