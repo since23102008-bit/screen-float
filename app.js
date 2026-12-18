@@ -6,6 +6,7 @@ import { Keyboard } from './keyboard.js';
 import { game2048, memoryGame } from './games.js';
 import { tasksApp, timerApp } from './productivity.js';
 import { mediaApp, galleryApp } from './media.js';
+import { systemApp, initQuick } from './system.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
@@ -97,7 +98,7 @@ const APPS_BASE = {
 const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true });
 const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 
-const APPS = Object.assign(APPS_BASE, { browser: browserApp, g2048: game2048, memory: memoryGame, tasks: tasksApp, timer: timerApp, media: mediaApp, gallery: galleryApp });
+const APPS = Object.assign(APPS_BASE, { browser: browserApp, g2048: game2048, memory: memoryGame, tasks: tasksApp, timer: timerApp, media: mediaApp, gallery: galleryApp, system: systemApp });
 
 function openApp(key, opts = {}) {
   const app = APPS[key];
@@ -394,7 +395,8 @@ $('btn-add').onclick = () => {
   const menu = $('appmenu');
   menu.classList.toggle('open');
 };
-$('btn-center').onclick = () => { wm.arrange(); toast('اترتّبت'); };
+$('btn-quick').onclick = () => $('quick').classList.toggle('open');
+$('btn-close-quick').onclick = () => $('quick').classList.remove('open');
 $('btn-settings').onclick = () => $('sheet').classList.toggle('open');
 $('btn-close').onclick = () => $('sheet').classList.remove('open');
 $('btn-close-menu').onclick = () => $('appmenu').classList.remove('open');
@@ -424,6 +426,9 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 // ---------- الكيبورد ----------
 new Keyboard();
 
+// ---------- مركز التحكم السريع ----------
+initQuick({ S, wm, openApp, flipCamera: () => startCamera(S.facing === 'user' ? 'environment' : 'user') });
+
 // ---------- تلميح أول مرة ----------
 (function coach() {
   const box = document.getElementById('coach');
@@ -437,4 +442,4 @@ new Keyboard();
 sizeFx();
 openApp('clock');
 loop();
-window.__atom = { S, wm, openApp, get hands() { return hands; }, tracker, startCamera, startEngine, updateGestures, begin };
+window.__atom = { S, wm, openApp, startCamera, get hands() { return hands; }, tracker, startCamera, startEngine, updateGestures, begin };
