@@ -22,7 +22,7 @@ const tracker = new HandTracker({ numHands: 2, mirror: false });
 const wm = new WindowManager(space, { onFocus: () => {} });
 let engineReady = false, hands = [], started = false;
 const pinchState = new Map();
-let grab = null, two = null, smooth = null, prevPinch = 0, pinchClick = false, resize = null;
+let grab = null, two = null, smooth = null, prevPinch = 0, pinchClick = false, resize = null, scrollGrab = null;
 
 // ---------- أدوات ----------
 function toast(msg, ms = 2600) {
@@ -157,7 +157,7 @@ async function startEngine() {
   try {
     await tracker.init({ wasmDir: './', modelPath: './hand_landmarker.task', onStatus: t => $('hint').textContent = t });
     engineReady = true;
-    $('hint').textContent = 'قرّب إيدك — اقرص على النافذة واسحبها، وبإيديك الاتنين كبّرها.';
+    $('hint').textContent = 'اقرص على النافذة واسحبها، وللتكبير اقرص على المقبض في ركنها.';
     $('btn-start').classList.add('ready');
   } catch (e) {
     $('hint').textContent = 'تتبع اليد ما اشتغلش على المتصفح ده — اللمس شغال عادي.';
@@ -182,6 +182,15 @@ function smoothPoint(p) {
   smooth.x += (p.x - smooth.x) * a;
   smooth.y += (p.y - smooth.y) * a;
   return smooth;
+}
+
+function scrollableAncestor(el) {
+  while (el && el !== document.body) {
+    const cs = getComputedStyle(el);
+    if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 4) return el;
+    el = el.parentElement;
+  }
+  return null;
 }
 
 function updateGestures(W, H) {
@@ -209,6 +218,11 @@ function updateGestures(W, H) {
   if (pinching.length === 1 && prevPinch === 0) {
     const h = pinching[0];
     const el = document.elementFromPoint(h.index.x * W, h.index.y * H);
+    const sc = el && scrollableAncestor(el);
+    if (sc) {
+      scrollGrab = { el: sc, y0: h.index.y * H, top0: sc.scrollTop };
+      pinchClick = true;
+    }
     const handle = el && el.closest('.win-handle');
     if (handle) {
       const winEl = handle.closest('.win');
@@ -221,6 +235,16 @@ function updateGestures(W, H) {
       }
     }
   }
+  if (scrollGrab) {
+    if (pinching.length === 1) {
+      const h = pinching[0];
+      scrollGrab.el.scrollTop = scrollGrab.top0 - (h.index.y * H - scrollGrab.y0);
+      prevPinch = pinching.length;
+      return;
+    }
+    scrollGrab = null;
+  }
+
   if (resize) {
     const w = wm.find(resize.id);
     if (w && pinching.length === 1) {
@@ -241,8 +265,8 @@ function updateGestures(W, H) {
   if (pinching.length === 1 && prevPinch === 0) {
     const h = pinching[0];
     const el = document.elementFromPoint(h.index.x * W, h.index.y * H);
-    const hit = el && el.closest('button, [data-k], [data-dir], .mcard, input, textarea, select');
-    if (hit && !hit.closest('#dock') && !hit.closest('#kb') && !hit.closest('#topbar')) {
+    const hit = el && el.closest('button, [data-k], [data-dir], .mcard, .gl-img, .gl-big, .wt, .br-tab, .br-item, .appbtn, .qbtn, .dock-btn, input, textarea, select');
+    if (hit && !hit.closest('#kb')) {
       hit.click();
       pinchClick = true;
     }
@@ -436,7 +460,7 @@ initQuick({ S, wm, openApp, flipCamera: () => startCamera(S.facing === 'user' ? 
   if (!box) return;
   if (localStorage.getItem('atom.onboard') !== '1') return;
   if (localStorage.getItem('atom.coach') === '1') return;
-  box.innerHTML = '<span>اقرص على المقبض في ركن النافذة واسحب فوق/تحت للتكبير — أو اقرص بإيديك الاتنين.</span>';
+  box.innerHTML = '<span>اقرص على النافذة واسحبها · اقرص على المقبض في ركنها واسحب فوق/تحت للتكبير · اقرص على أي زرار تنقره.</span>';
   setTimeout(() => { box.classList.add('gone'); localStorage.setItem('atom.coach', '1'); }, 9000);
 })();
 
