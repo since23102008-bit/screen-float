@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اختبار تتبع اليد — الشاشة الطايرة</title>
+<style>
+  @font-face { font-family: 'Cairo'; src: url('./cairo-arabic.woff2') format('woff2'); font-weight: 400 900; unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+08E3-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+  @font-face { font-family: 'Cairo'; src: url('./cairo-latin.woff2') format('woff2'); font-weight: 400 900; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #07090c; color: #eef3f8; font-family: 'Cairo', system-ui, 'Segoe UI', Tahoma, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .9; }
+  #ov { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #hud {
+    position: fixed; top: 16px; inset-inline-start: 16px; z-index: 5;
+    background: rgba(12,16,22,.78); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px; padding: 14px 16px; min-width: 250px; backdrop-filter: blur(10px);
+    font-size: 14px; line-height: 1.9;
+  }
+  #hud h1 { font-size: 16px; margin: 0 0 8px; font-weight: 800; }
+  #hud .row { display: flex; justify-content: space-between; gap: 14px; }
+  #hud .row b { font-weight: 700; color: #7CFFB2; }
+  #hud .bad { color: #ff8b8b; }
+  #hint {
+    position: fixed; bottom: 22px; inset-inline: 0; text-align: center; z-index: 5;
+    font-size: 17px; font-weight: 700; text-shadow: 0 2px 12px rgba(0,0,0,.8);
+  }
+  #hint span { background: rgba(12,16,22,.72); padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); }
+  #ctrl { position: fixed; top: 16px; inset-inline-end: 16px; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    background: #1b2430; color: #eef3f8; border: 1px solid rgba(255,255,255,.16);
+    border-radius: 12px; padding: 9px 14px;
+  }
+  button:hover { background: #243040; }
+  button.primary { background: #2f6bff; border-color: #2f6bff; }
+  label.sl { display: flex; align-items: center; gap: 8px; background: rgba(12,16,22,.78); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 6px 12px; font-size: 13px; }
+  input[type=range] { width: 110px; accent-color: #2f6bff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+</div>
+
+<div id="hud">
+  <h1>اختبار تتبع اليد</h1>
+  <div class="row"><span>الكاميرا</span><b id="s-cam">…</b></div>
+  <div class="row"><span>المحرك</span><b id="s-engine">…</b></div>
+  <div class="row"><span>أيدي ظاهرة</span><b id="s-hands">0</b></div>
+  <div class="row"><span>قرصة</span><b id="s-pinch">لا</b></div>
+  <div class="row"><span>قيمة القرصة</span><b id="s-ratio">—</b></div>
+  <div class="row"><span>سرعة الرسم</span><b id="s-fps">0</b></div>
+  <div class="row"><span>الحالة</span><b id="s-state">…</b></div>
+</div>
+
+<div id="ctrl">
+  <label class="sl">حساسية القرصة <input id="sens" type="range" min="10" max="90" value="45"></label>
+  <button id="btn-cam" class="primary">تشغيل الكاميرا</button>
+</div>
+
+<div id="hint"><span>قرّب إبهامك من سبابتك على المربع — اسحبه بإيدك، وكبّره بإيديك الاتنين</span></div>
+
+<script type="module">
+import { HandTracker, drawHands } from './hands.js';
+
+const video = document.getElementById('cam');
+const ov = document.getElementById('ov');
+const ctx = ov.getContext('2d');
+const el = id => document.getElementById(id);
+
+const tracker = new HandTracker({ numHands: 2, mirror: true });
+const WASM = './';
+const MODEL = './hand_landmarker.task';
+
+// --- المربع ---
+const box = { x: 0.5, y: 0.5, w: 0.42, h: 0.30 };
+let grab = null;        // { slot, dx, dy }
+let twoHand = null;     // { d0, w0, h0, cx0, cy0 }
+const pinchState = new Map(); // slot -> bool
+let sensEnter = 0.45, sensExit = 0.62;
+let fps = 0, frames = 0, fpsT = performance.now();
+let stateText = '…';
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  ov.width = Math.round(innerWidth * dpr);
+  ov.height = Math.round(innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+async function startCamera() {
+  el('s-cam').textContent = 'بنطلب الإذن…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false
+    });
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    el('s-cam').textContent = 'شغالة ✓';
+    el('s-cam').className = '';
+    return true;
+  } catch (err) {
+    el('s-cam').textContent = 'مرفوضة ✗';
+    el('s-cam').className = 'bad';
+    el('s-state').textContent = 'من غير كاميرا مفيش تتبع يد';
+    console.error(err);
+    return false;
+  }
+}
+
+async function startEngine() {
+  try {
+    await tracker.init({ wasmDir: WASM, modelPath: MODEL, onStatus: t => el('s-engine').textContent = t });
+    el('s-engine').textContent = 'جاهز ✓ (' + tracker.delegate + ')';
+    el('s-engine').className = '';
+    return true;
+  } catch (err) {
+    el('s-engine').textContent = 'فشل ✗';
+    el('s-engine').className = 'bad';
+    el('s-state').textContent = 'محرك التتبع ما اشتغلش: ' + err.message;
+    console.error(err);
+    return false;
+  }
+}
+
+el('btn-cam').addEventListener('click', async () => {
+  await startCamera();
+  await startEngine();
+});
+el('sens').addEventListener('input', e => {
+  const v = Number(e.target.value) / 100;
+  sensEnter = v; sensExit = v + 0.17;
+});
+
+// ---- الماوس كبديل للتجربة ----
+let mouseDown = false, mouseGrab = null;
+ov.addEventListener('pointerdown', e => {
+  const p = { x: e.clientX / innerWidth, y: e.clientY / innerHeight };
+  if (inBox(p)) { mouseDown = true; mouseGrab = { dx: p.x - box.x, dy: p.y - box.y }; }
+});
+addEventListener('pointermove', e => {
+  if (!mouseDown) return;
+  const p = { x: e.clientX / innerWidth, y: e.clientY / innerHeight };
+  box.x = p.x - mouseGrab.dx; box.y = p.y - mouseGrab.dy; clampBox();
+});
+addEventListener('pointerup', () => { mouseDown = false; });
+
+function inBox(p) {
+  return Math.abs(p.x - box.x) <= box.w / 2 && Math.abs(p.y - box.y) <= box.h / 2;
+}
+function clampBox() {
+  box.x = Math.min(1.05, Math.max(-0.05, box.x));
+  box.y = Math.min(1.05, Math.max(-0.05, box.y));
+}
+
+function step() {
+  requestAnimationFrame(step);
+  const w = innerWidth, h = innerHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  const res = tracker.detect(video, performance.now());
+  const hands = tracker.read(res);
+  for (const hand of hands) {
+    const was = pinchState.get(hand.slot) || false;
+    const pinching = was ? hand.pinchRatio < sensExit : hand.pinchRatio < sensEnter;
+    pinchState.set(hand.slot, pinching);
+    hand.pinching = pinching;
+  }
+  const pinching = hands.filter(x => x.pinching);
+
+  // --- منطق السحب والتكبير ---
+  if (pinching.length >= 2) {
+    grab = null;
+    const [a, b] = pinching;
+    const d = Math.hypot(a.cursor.x - b.cursor.x, a.cursor.y - b.cursor.y);
+    const cx = (a.cursor.x + b.cursor.x) / 2, cy = (a.cursor.y + b.cursor.y) / 2;
+    if (!twoHand) twoHand = { d0: Math.max(0.03, d), w0: box.w, h0: box.h, cx0: cx, cy0: cy };
+    const k = Math.max(0.25, Math.min(4, d / twoHand.d0));
+    box.w = Math.min(0.95, Math.max(0.12, twoHand.w0 * k));
+    box.h = box.w * (twoHand.h0 / twoHand.w0);
+    box.x = twoHand.cx0 + (cx - twoHand.cx0);
+    box.y = twoHand.cy0 + (cy - twoHand.cy0);
+    clampBox();
+    stateText = 'بتكبّر بإيديك الاتنين';
+  } else {
+    twoHand = null;
+    if (pinching.length === 1) {
+      const hand = pinching[0];
+      if (!grab && inBox(hand.cursor)) {
+        grab = { slot: hand.slot, dx: hand.cursor.x - box.x, dy: hand.cursor.y - box.y };
+      }
+      if (grab && grab.slot === hand.slot) {
+        box.x = hand.cursor.x - grab.dx;
+        box.y = hand.cursor.y - grab.dy;
+        clampBox();
+        stateText = 'ماسك المربع ✓';
+      } else {
+        stateText = 'قرصة — بس مش على المربع';
+      }
+    } else {
+      grab = null;
+      stateText = hands.length ? 'شايف إيدك — اقرص' : 'حط إيدك قدام الكاميرا';
+    }
+  }
+
+  // --- رسم المربع ---
+  const bw = box.w * w, bh = box.h * h;
+  const bx = box.x * w - bw / 2, by = box.y * h - bh / 2;
+  const grabbed = !!grab || !!twoHand;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.55)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 18;
+  const r = Math.min(bw, bh) * 0.09;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, r);
+  const grad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+  grad.addColorStop(0, grabbed ? 'rgba(124,255,178,.35)' : 'rgba(47,107,255,.35)');
+  grad.addColorStop(1, grabbed ? 'rgba(124,255,178,.12)' : 'rgba(47,107,255,.12)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = grabbed ? 4 : 2;
+  ctx.strokeStyle = grabbed ? '#7CFFB2' : 'rgba(255,255,255,.6)';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.font = '700 16px Cairo, system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(grabbed ? 'ماسكه' : 'المربع', box.x * w, box.y * h + 6);
+  ctx.restore();
+
+  drawHands(ctx, hands, { w, h, grabbed });
+
+  // --- HUD ---
+  el('s-hands').textContent = hands.length;
+  el('s-pinch').textContent = pinching.length ? ('نعم (' + pinching.length + ')') : 'لا';
+  el('s-ratio').textContent = hands.length ? hands.map(h => h.pinchRatio.toFixed(2)).join(' / ') : '—';
+  el('s-state').textContent = stateText;
+  frames++;
+  const now = performance.now();
+  if (now - fpsT > 500) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; el('s-fps').textContent = fps; }
+}
+
+startCamera().then(ok => { if (ok) startEngine(); });
+step();
+
+// للتشخيص الآلي
+window.__handTest = { box, tracker, get sens() { return { sensEnter, sensExit }; } };
+</script>
+</body>
+</html>
