@@ -7,6 +7,7 @@ import { game2048, memoryGame } from './games.js';
 import { tasksApp, timerApp } from './productivity.js';
 import { mediaApp, galleryApp } from './media.js';
 import { systemApp, initQuick } from './system.js';
+import { initOnboarding } from './onboarding.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
@@ -433,6 +434,7 @@ initQuick({ S, wm, openApp, flipCamera: () => startCamera(S.facing === 'user' ? 
 (function coach() {
   const box = document.getElementById('coach');
   if (!box) return;
+  if (localStorage.getItem('atom.onboard') !== '1') return;
   if (localStorage.getItem('atom.coach') === '1') return;
   box.innerHTML = '<span>اقرص على المقبض في ركن النافذة واسحب فوق/تحت للتكبير — أو اقرص بإيديك الاتنين.</span>';
   setTimeout(() => { box.classList.add('gone'); localStorage.setItem('atom.coach', '1'); }, 9000);
@@ -442,4 +444,9 @@ initQuick({ S, wm, openApp, flipCamera: () => startCamera(S.facing === 'user' ? 
 sizeFx();
 openApp('clock');
 loop();
+initOnboarding({
+  begin, getHands: () => hands,
+  setSens: v => { S.hands.sens = v; const sl = document.getElementById('opt-sens'); if (sl) sl.value = Math.round(v * 100); const lb = document.getElementById('v-sens'); if (lb) lb.textContent = v.toFixed(2); }
+});
+
 window.__atom = { S, wm, openApp, startCamera, get hands() { return hands; }, tracker, startCamera, startEngine, updateGestures, begin };
