@@ -214,3 +214,34 @@ select { width: 100%; background: rgba(8,14,30,.9); color: var(--ink); border: 1
 .mcard.done { background: rgba(124,255,178,.22); color: #bfffe0; }
 .g-reset { margin-top: 8px; width: 100%; font-family: inherit; font-size: 13px; color: #dff1ff; padding: 9px;
   background: rgba(26,40,72,.9); border: 1px solid rgba(120,205,255,.2); border-radius: 10px; }
+
+/* ===== المهام ===== */
+.tk-add { display: flex; gap: 6px; margin-bottom: 8px; }
+.tk-input { flex: 1; height: 34px; background: rgba(6,12,26,.8); border: 1px solid rgba(120,205,255,.2);
+  border-radius: 10px; color: #dff1ff; font-family: inherit; font-size: 13px; padding: 0 9px; }
+.tk-btn { width: 38px; font-size: 18px; color: #04121c; background: linear-gradient(160deg,#35e0ff,#7cd4ff);
+  border: 0; border-radius: 10px; font-family: inherit; font-weight: 900; }
+.tk-list { display: flex; flex-direction: column; gap: 5px; max-height: 190px; overflow-y: auto; }
+.tk-row { display: flex; align-items: center; gap: 7px; background: rgba(18,30,56,.6);
+  border: 1px solid rgba(120,205,255,.12); border-radius: 10px; padding: 7px 8px; }
+.tk-check { width: 22px; height: 22px; border-radius: 7px; border: 1px solid rgba(120,205,255,.35);
+  background: rgba(8,14,30,.8); color: #7cffb2; font-size: 13px; font-family: inherit; }
+.tk-text { flex: 1; font-size: 13px; color: #e4f1ff; }
+.tk-row.done .tk-text { text-decoration: line-through; color: #7f93b3; }
+.tk-del { background: none; border: 0; color: #ff9d9d; font-size: 13px; font-family: inherit; }
+
+/* ===== المؤقت ===== */
+.tm-screen { font-size: 40px; font-weight: 900; text-align: center; color: #d8f4ff; font-variant-numeric: tabular-nums;
+  padding: 6px 0 10px; }
+.tm-modes { display: flex; gap: 5px; margin-bottom: 6px; }
+.tm-m { flex: 1; font-family: inherit; font-size: 12px; padding: 7px; border-radius: 9px; color: #bcd6f2;
+  background: rgba(18,30,56,.7); border: 1px solid rgba(120,205,255,.16); }
+.tm-m.on { background: rgba(53,224,255,.22); color: #eaf6ff; }
+.tm-presets { display: flex; gap: 5px; margin-bottom: 6px; }
+.tm-p { flex: 1; font-family: inherit; font-size: 12px; padding: 7px; border-radius: 9px; color: #cfe6ff;
+  background: rgba(24,38,70,.8); border: 1px solid rgba(120,205,255,.14); }
+.tm-ctrl { display: flex; gap: 5px; }
+.tm-b { flex: 1; font-family: inherit; font-size: 13px; font-weight: 700; padding: 9px; border-radius: 10px;
+  color: #eaf6ff; background: rgba(30,46,84,.9); border: 1px solid rgba(120,205,255,.2); }
+.tm-b[data-act="start"] { background: rgba(47,107,255,.75); }
+.tm-done .tm-screen { color: #7cffb2; }
