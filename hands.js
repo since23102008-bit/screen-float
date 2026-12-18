@@ -20,6 +20,8 @@ export class HandTracker {
     this.lastVideoTime = -1;
     this.lastResult = null;
     this.smooth = new Map(); // slot -> {x,y}
+    this.scratch = document.createElement('canvas');
+    this.sctx = this.scratch.getContext('2d', { willReadFrequently: false });
   }
 
   async init({ wasmDir, modelPath, onStatus = () => {} }) {
@@ -48,12 +50,22 @@ export class HandTracker {
   }
 
   // يستقبل عنصر فيديو ويرجع نتيجة MediaPipe الخام (أو آخر نتيجة لو نفس الإطار)
-  detect(video, tsMs) {
+  // maxW: أقصى عرض لمعالجة التتبع (الموبايل) — الرسم بيفضل بالدقة الكاملة
+  detect(video, tsMs, maxW = 0) {
     if (!this.landmarker || !video || video.readyState < 2) return null;
     if (video.currentTime === this.lastVideoTime) return this.lastResult;
     this.lastVideoTime = video.currentTime;
+    let src = video;
+    if (maxW && video.videoWidth > maxW) {
+      const k = maxW / video.videoWidth;
+      const w = Math.max(2, Math.round(video.videoWidth * k));
+      const h = Math.max(2, Math.round(video.videoHeight * k));
+      if (this.scratch.width !== w || this.scratch.height !== h) { this.scratch.width = w; this.scratch.height = h; }
+      this.sctx.drawImage(video, 0, 0, w, h);
+      src = this.scratch;
+    }
     try {
-      this.lastResult = this.landmarker.detectForVideo(video, tsMs);
+      this.lastResult = this.landmarker.detectForVideo(src, tsMs);
     } catch (err) {
       return this.lastResult;
     }
