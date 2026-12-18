@@ -4,6 +4,7 @@ import { WindowManager } from './windows.js';
 import { browserApp } from './browser.js';
 import { Keyboard } from './keyboard.js';
 import { game2048, memoryGame } from './games.js';
+import { tasksApp, timerApp } from './productivity.js';
 
 const $ = id => document.getElementById(id);
 const cam = $('cam'), fx = $('fx'), fctx = fx.getContext('2d');
@@ -95,7 +96,7 @@ const APPS_BASE = {
 const timeFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', hour12: true });
 const dateFmt = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 
-const APPS = Object.assign(APPS_BASE, { browser: browserApp, g2048: game2048, memory: memoryGame });
+const APPS = Object.assign(APPS_BASE, { browser: browserApp, g2048: game2048, memory: memoryGame, tasks: tasksApp, timer: timerApp });
 
 function openApp(key, opts = {}) {
   const app = APPS[key];
