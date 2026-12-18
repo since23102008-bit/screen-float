@@ -279,3 +279,21 @@ select { width: 100%; background: rgba(8,14,30,.9); color: var(--ink); border: 1
 #coach span { display: inline-block; font-size: 12px; line-height: 1.7; color: #e8f6ff; padding: 8px 12px; border-radius: 12px;
   background: rgba(10,18,36,.78); border: 1px solid rgba(120,205,255,.3); }
 #coach.gone { opacity: 0; }
+
+/* ===== مركز التحكم السريع ===== */
+#quick { position: fixed; inset-inline: 0; bottom: 0; z-index: 22; border-radius: 22px 22px 0 0;
+  padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); transform: translateY(110%); transition: transform .25s ease; }
+#quick.open { transform: translateY(0); }
+.qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qbtn { display: flex; align-items: center; gap: 8px; font-family: inherit; font-size: 13px; font-weight: 700; color: #dff1ff;
+  padding: 12px 10px; border-radius: 14px; background: rgba(20,32,60,.72); border: 1px solid rgba(120,205,255,.22); }
+.qbtn span { font-size: 16px; }
+.qbtn b { margin-inline-start: auto; font-size: 11px; color: #8fe9ff; font-weight: 700; }
+.qbtn.on { border-color: rgba(53,224,255,.75); background: rgba(53,224,255,.18); box-shadow: 0 0 18px rgba(53,224,255,.2); }
+
+/* ===== مراقبة النظام ===== */
+.sy-list { display: flex; flex-direction: column; gap: 4px; }
+.sy-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
+  padding: 7px 8px; border-radius: 9px; background: rgba(18,30,56,.55); border: 1px solid rgba(120,205,255,.1); }
+.sy-row span { color: #9fb6d4; }
+.sy-row b { color: #eaf6ff; font-weight: 700; direction: ltr; }
